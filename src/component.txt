@@ -1,0 +1,18 @@
+pages/
+    Login.tsx // Giriş Sayfası
+    Dashboard.tsx // Anasayfa
+    Items.tsx // Ürünler Sayfası
+    SupplierTopsis.tsx // Tedarikçi Sayfası (topsis.ts servisi ile)
+    Forecast.tsx // AI Çıktı Sayfası (Chart.tsx componenti ile)
+    Reports.tsx // Raporlar Sayfası
+    Settings.tsx // Ayarlar Sayfası (Eklenmeyebilir)
+components/
+    Navbar.tsx // Üst Menü
+    Sidebar.tsx // Planlanan Sol Dikey Menü
+    Card.tsx // Bilgi Kartları
+    Chart.tsx // Grafik Componenti (Forecast ve Dashboard'da kullanılacak)
+services/
+    api.ts // Http isteklerleri
+    auth.ts // Login
+    topsis.ts // Tedarikçi TOPSIS Hesaplama
+    
