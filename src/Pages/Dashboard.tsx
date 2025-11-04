@@ -19,7 +19,8 @@ import {
   message,
   Spin,
   Dropdown,
-  Avatar
+  Avatar,
+  Select
 } from 'antd'
 import {
   PlusOutlined,
@@ -31,9 +32,10 @@ import {
   LineChartOutlined,
   PieChartOutlined,
   LogoutOutlined,
-  DownOutlined
+  DownOutlined,
+  ShopOutlined
 } from '@ant-design/icons'
-import { apiService, Product } from '../services/api'
+import { apiService, Product, Supplier } from '../services/api'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
 
@@ -50,6 +52,12 @@ const Dashboard: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [isSupplierModalVisible, setIsSupplierModalVisible] = useState(false)
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+  const [suppliers, setSuppliers] = useState<Supplier[]>([])
+  const [loadingSuppliers, setLoadingSuppliers] = useState(false)
+  const [submittingSupplier, setSubmittingSupplier] = useState(false)
+  const [supplierForm] = Form.useForm()
 
   // Load products on component mount
   useEffect(() => {
@@ -111,11 +119,6 @@ const Dashboard: React.FC = () => {
       render: (fiyat: number | string) => `₺${Number(fiyat).toFixed(2)}`
     },
     {
-      title: 'Tedarikçi',
-      dataIndex: 'tedarikci',
-      key: 'tedarikci'
-    },
-    {
       title: 'Oluşturma Tarihi',
       dataIndex: 'olusturma_tarihi',
       key: 'olusturma_tarihi',
@@ -129,6 +132,14 @@ const Dashboard: React.FC = () => {
       key: 'actions',
       render: (record: Product) => (
         <Space>
+          <Button 
+            type="link" 
+            size="small" 
+            icon={<ShopOutlined />}
+            onClick={() => handleManageSuppliers(record)}
+          >
+            Tedarikçiler
+          </Button>
           <Button type="link" size="small" onClick={() => handleEditProduct(record)}>Düzenle</Button>
           <Button type="link" size="small" danger onClick={() => handleDeleteProduct(record.id!)}>Sil</Button>
         </Space>
@@ -142,8 +153,7 @@ const Dashboard: React.FC = () => {
       const response = await apiService.createProduct({
         ad: values.ad,
         miktar: values.miktar,
-        fiyat: values.fiyat,
-        tedarikci: values.tedarikci
+        fiyat: values.fiyat
       })
       
       if (response.success && response.data) {
@@ -167,8 +177,7 @@ const Dashboard: React.FC = () => {
       const response = await apiService.updateProduct(editingProduct.id, {
         ad: values.ad,
         miktar: values.miktar,
-        fiyat: values.fiyat,
-        tedarikci: values.tedarikci
+        fiyat: values.fiyat
       })
       
       if (response.success && response.data) {
@@ -198,9 +207,75 @@ const Dashboard: React.FC = () => {
     form.setFieldsValue({
       ad: product.ad,
       miktar: product.miktar,
-      fiyat: product.fiyat,
-      tedarikci: product.tedarikci
+      fiyat: product.fiyat
     })
+  }
+
+  const handleManageSuppliers = async (product: Product) => {
+    setSelectedProduct(product)
+    setIsSupplierModalVisible(true)
+    await loadSuppliers(product.id!)
+  }
+
+  const loadSuppliers = async (productId: number) => {
+    setLoadingSuppliers(true)
+    try {
+      const response = await apiService.getSuppliersByProduct(productId)
+      if (response.success && response.data) {
+        setSuppliers(response.data)
+      }
+    } catch (error) {
+      message.error('Tedarikçiler yüklenirken hata oluştu')
+      console.error('Error loading suppliers:', error)
+    } finally {
+      setLoadingSuppliers(false)
+    }
+  }
+
+  const handleAddSupplier = async (values: any) => {
+    if (!selectedProduct?.id) return
+    
+    setSubmittingSupplier(true)
+    try {
+      const response = await apiService.createSupplier({
+        name: values.name,
+        quality: values.quality,
+        lead_time: values.lead_time,
+        urun: selectedProduct.id,
+        cost: values.cost
+      })
+      
+      if (response.success && response.data) {
+        setSuppliers([...suppliers, response.data])
+        supplierForm.resetFields()
+        message.success('Tedarikçi başarıyla eklendi!')
+      }
+    } catch (error) {
+      message.error('Tedarikçi eklenirken hata oluştu')
+      console.error('Error adding supplier:', error)
+    } finally {
+      setSubmittingSupplier(false)
+    }
+  }
+
+  const handleDeleteSupplier = async (id: number) => {
+    try {
+      const response = await apiService.deleteSupplier(id)
+      if (response.success) {
+        setSuppliers(suppliers.filter(s => s.id !== id))
+        message.success('Tedarikçi başarıyla silindi!')
+      }
+    } catch (error) {
+      message.error('Tedarikçi silinirken hata oluştu')
+      console.error('Error deleting supplier:', error)
+    }
+  }
+
+  const handleCloseSupplierModal = () => {
+    setIsSupplierModalVisible(false)
+    setSelectedProduct(null)
+    setSuppliers([])
+    supplierForm.resetFields()
   }
 
   const handleDeleteProduct = async (id: number) => {
@@ -439,26 +514,13 @@ const Dashboard: React.FC = () => {
           layout="vertical"
           onFinish={isEditMode ? handleUpdateProduct : handleAddProduct}
         >
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item
-                name="ad"
-                label="Ürün Adı"
-                rules={[{ required: true, message: 'Ürün adı gerekli!' }]}
-              >
-                <Input />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item
-                name="tedarikci"
-                label="Tedarikçi"
-                rules={[{ required: true, message: 'Tedarikçi gerekli!' }]}
-              >
-                <Input />
-              </Form.Item>
-            </Col>
-          </Row>
+          <Form.Item
+            name="ad"
+            label="Ürün Adı"
+            rules={[{ required: true, message: 'Ürün adı gerekli!' }]}
+          >
+            <Input />
+          </Form.Item>
           
           <Row gutter={16}>
             <Col span={12}>
@@ -492,6 +554,136 @@ const Dashboard: React.FC = () => {
             </Space>
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* Tedarikçi Yönetimi Modal */}
+      <Modal
+        title={`${selectedProduct?.ad} - Tedarikçi Yönetimi`}
+        open={isSupplierModalVisible}
+        onCancel={handleCloseSupplierModal}
+        footer={null}
+        width={800}
+      >
+        <Space direction="vertical" size="large" style={{ width: '100%' }}>
+          {/* Tedarikçi Ekleme Formu */}
+          <Card title="Yeni Tedarikçi Ekle" size="small">
+            <Form
+              form={supplierForm}
+              layout="vertical"
+              onFinish={handleAddSupplier}
+            >
+              <Row gutter={16}>
+                <Col span={12}>
+                  <Form.Item
+                    name="name"
+                    label="Tedarikçi Adı"
+                    rules={[{ required: true, message: 'Tedarikçi adı gerekli!' }]}
+                  >
+                    <Input />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item
+                    name="quality"
+                    label="Kalite"
+                    rules={[{ required: true, message: 'Kalite gerekli!' }]}
+                  >
+                    <Select placeholder="Kalite seçin">
+                      <Select.Option value="Yüksek">Yüksek</Select.Option>
+                      <Select.Option value="Orta">Orta</Select.Option>
+                      <Select.Option value="Düşük">Düşük</Select.Option>
+                    </Select>
+                  </Form.Item>
+                </Col>
+              </Row>
+              
+              <Row gutter={16}>
+                <Col span={12}>
+                  <Form.Item
+                    name="lead_time"
+                    label="Teslimat Süresi (Gün)"
+                    rules={[{ required: true, message: 'Teslimat süresi gerekli!' }]}
+                  >
+                    <InputNumber min={1} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item
+                    name="cost"
+                    label="Maliyet (₺)"
+                    rules={[{ required: true, message: 'Maliyet gerekli!' }]}
+                  >
+                    <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+              </Row>
+              
+              <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+                <Button type="primary" htmlType="submit" loading={submittingSupplier}>
+                  Tedarikçi Ekle
+                </Button>
+              </Form.Item>
+            </Form>
+          </Card>
+
+          {/* Tedarikçi Listesi */}
+          <Card title="Tedarikçiler" size="small">
+            <Spin spinning={loadingSuppliers}>
+              {suppliers.length === 0 ? (
+                <Text type="secondary">Bu ürün için henüz tedarikçi eklenmemiş.</Text>
+              ) : (
+                <Table
+                  dataSource={suppliers}
+                  rowKey="id"
+                  pagination={false}
+                  size="small"
+                  columns={[
+                    {
+                      title: 'Tedarikçi Adı',
+                      dataIndex: 'name',
+                      key: 'name'
+                    },
+                    {
+                      title: 'Kalite',
+                      dataIndex: 'quality',
+                      key: 'quality',
+                      render: (quality: string) => {
+                        const color = quality === 'Yüksek' ? 'green' : quality === 'Orta' ? 'orange' : 'red'
+                        return <Tag color={color}>{quality}</Tag>
+                      }
+                    },
+                    {
+                      title: 'Teslimat Süresi',
+                      dataIndex: 'lead_time',
+                      key: 'lead_time',
+                      render: (leadTime: number | string) => `${leadTime} gün`
+                    },
+                    {
+                      title: 'Maliyet',
+                      dataIndex: 'cost',
+                      key: 'cost',
+                      render: (cost: number | string) => `₺${Number(cost).toFixed(2)}`
+                    },
+                    {
+                      title: 'İşlemler',
+                      key: 'actions',
+                      render: (record: Supplier) => (
+                        <Button 
+                          type="link" 
+                          size="small" 
+                          danger 
+                          onClick={() => handleDeleteSupplier(record.id!)}
+                        >
+                          Sil
+                        </Button>
+                      )
+                    }
+                  ]}
+                />
+              )}
+            </Spin>
+          </Card>
+        </Space>
       </Modal>
     </Layout>
   )

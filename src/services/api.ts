@@ -5,7 +5,17 @@ export interface Product {
   ad: string
   miktar: number | string
   fiyat: number | string
-  tedarikci: string
+  olusturma_tarihi?: string
+  guncelleme_tarihi?: string
+}
+
+export interface Supplier {
+  id?: number
+  name: string
+  quality: string
+  lead_time: number | string
+  urun: number
+  cost: number | string
   olusturma_tarihi?: string
   guncelleme_tarihi?: string
 }
@@ -71,6 +81,39 @@ class ApiService {
   // Delete product
   async deleteProduct(id: number): Promise<ApiResponse<void>> {
     return this.request<void>(`/api/urunler/${id}/`, {
+      method: 'DELETE',
+    })
+  }
+
+  // Get all suppliers
+  async getSuppliers(): Promise<ApiResponse<Supplier[]>> {
+    return this.request<Supplier[]>('/api/suppliers/')
+  }
+
+  // Get suppliers for a specific product
+  async getSuppliersByProduct(productId: number): Promise<ApiResponse<Supplier[]>> {
+    return this.request<Supplier[]>(`/api/urunler/suppliers/?urun=${productId}`)
+  }
+
+  // Create new supplier
+  async createSupplier(supplier: Omit<Supplier, 'id' | 'olusturma_tarihi' | 'guncelleme_tarihi'>): Promise<ApiResponse<Supplier>> {
+    return this.request<Supplier>('/api/urunler/suppliers/', {
+      method: 'POST',
+      body: JSON.stringify(supplier),
+    })
+  }
+
+  // Update supplier
+  async updateSupplier(id: number, supplier: Partial<Supplier>): Promise<ApiResponse<Supplier>> {
+    return this.request<Supplier>(`/api/urunler/suppliers/${id}/`, {
+      method: 'PUT',
+      body: JSON.stringify(supplier),
+    })
+  }
+
+  // Delete supplier
+  async deleteSupplier(id: number): Promise<ApiResponse<void>> {
+    return this.request<void>(`/api/urunler/suppliers/${id}/`, {
       method: 'DELETE',
     })
   }
