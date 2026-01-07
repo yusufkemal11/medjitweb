@@ -15,9 +15,20 @@ export interface Supplier {
   quality: string
   lead_time: number | string
   urun: number
+  miktar: number | string
   cost: number | string
   olusturma_tarihi?: string
   guncelleme_tarihi?: string
+}
+
+export interface StockUpdateItem {
+  supplier_id: number
+  quantity: number
+}
+
+export interface StockUpdateRequest {
+  product_id: number
+  stock_updates: StockUpdateItem[]
 }
 
 export interface ApiResponse<T> {
@@ -92,7 +103,7 @@ class ApiService {
 
   // Get suppliers for a specific product
   async getSuppliersByProduct(productId: number): Promise<ApiResponse<Supplier[]>> {
-    return this.request<Supplier[]>(`/api/urunler/suppliers/?urun=${productId}`)
+    return this.request<Supplier[]>(`/api/urunler/suppliers/?product_id=${productId}`)
   }
 
   // Create new supplier
@@ -115,6 +126,14 @@ class ApiService {
   async deleteSupplier(id: number): Promise<ApiResponse<void>> {
     return this.request<void>(`/api/urunler/suppliers/${id}/`, {
       method: 'DELETE',
+    })
+  }
+
+  // Update product stock with supplier information
+  async updateProductStock(stockUpdate: StockUpdateRequest): Promise<ApiResponse<Product>> {
+    return this.request<Product>('/api/urunler/update-stock/', {
+      method: 'POST',
+      body: JSON.stringify(stockUpdate),
     })
   }
 }
